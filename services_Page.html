@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <button onclick="toggleTheme()" class="w-10 h-10 glass rounded-full flex items-center justify-center text-yellow-400">
+    <i id="themeIcon" class="fas fa-moon"></i>
+</button>
+    <meta charset="UTF-8">
+    <title>الخدمات الرقمية | InstaBank</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+   <style>
+    /* 1. المتغيرات */
+    :root {
+        --bg: #0f172a;
+        --text: #ffffff;
+        --card-bg: rgba(255, 255, 255, 0.05);
+        --card-border: rgba(255, 255, 255, 0.1);
+        --card-hover: rgba(255, 255, 255, 0.1);
+    }
+
+    body.light-mode {
+        --bg: #f1f5f9;
+        --text: #1e293b;
+        --card-bg: #ffffff;
+        --card-border: rgba(0, 0, 0, 0.05);
+        --card-hover: #f8fafc;
+    }
+
+    /* 2. التطبيق */
+    body { 
+        background: var(--bg); 
+        font-family: 'Cairo', sans-serif; 
+        color: var(--text); 
+        transition: background 0.3s ease, color 0.3s ease;
+    }
+
+    .service-card { 
+        background: var(--card-bg); 
+        border: 1px solid var(--card-border); 
+        color: var(--text); /* ضمان تلوين النص داخل الكارت */
+        transition: all 0.3s ease; 
+        border-radius: 1.5rem; /* لمسة شياكة إضافية */
+    }
+
+    .service-card:hover { 
+        background: var(--card-hover); 
+        transform: translateY(-5px); 
+        box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+    }
+
+    /* عشان الأيقونات متختفيش في المود الفاتح */
+    body.light-mode .text-gray-400 {
+        color: #64748b !important;
+    }
+</style>
+</head>
+<body class="p-6">
+    <div class="max-w-md mx-auto">
+        <div class="flex items-center gap-4 mb-8">
+            <button onclick="history.back()" class="text-xl"><i class="fas fa-arrow-right"></i></button>
+            <h1 class="text-2xl font-bold">دفع الفواتير والشحن</h1>
+        </div>
+
+        <h2 class="text-purple-400 mb-4 font-bold text-sm border-r-4 border-purple-500 pr-2">شحن رصيد وموبايل</h2>
+        <div class="grid grid-cols-2 gap-4 mb-8">
+            <div onclick="payService('فودافون')" class="service-card p-4 rounded-3xl text-center cursor-pointer">
+                <i class="fas fa-mobile-alt text-red-500 text-2xl mb-2"></i>
+                <p class="text-xs">فودافون</p>
+            </div>
+            <div onclick="payService('اتصالات')" class="service-card p-4 rounded-3xl text-center cursor-pointer">
+                <i class="fas fa-mobile-alt text-green-500 text-2xl mb-2"></i>
+                <p class="text-xs">اتصالات</p>
+            </div>
+            <div onclick="payService('أورانج')" class="service-card p-4 rounded-3xl text-center cursor-pointer">
+                <i class="fas fa-mobile-alt text-orange-500 text-2xl mb-2"></i>
+                <p class="text-xs">أورانج</p>
+            </div>
+            <div onclick="payService('وي WE')" class="service-card p-4 rounded-3xl text-center cursor-pointer">
+                <i class="fas fa-mobile-alt text-purple-500 text-2xl mb-2"></i>
+                <p class="text-xs">وي WE</p>
+            </div>
+        </div>
+
+        <h2 class="text-blue-400 mb-4 font-bold text-sm border-r-4 border-blue-500 pr-2">المرافق العامة</h2>
+        <div class="grid grid-cols-2 gap-4">
+            <div onclick="payService('فاتورة الكهرباء')" class="service-card p-4 rounded-3xl text-center cursor-pointer">
+                <i class="fas fa-bolt text-yellow-500 text-2xl mb-2"></i>
+                <p class="text-xs">كهرباء</p>
+            </div>
+            <div onclick="payService('فاتورة المياه')" class="service-card p-4 rounded-3xl text-center cursor-pointer">
+                <i class="fas fa-tint text-blue-500 text-2xl mb-2"></i>
+                <p class="text-xs">مياه</p>
+            </div>
+            <div onclick="payService('فاتورة الغاز')" class="service-card p-4 rounded-3xl text-center cursor-pointer">
+                <i class="fas fa-fire text-orange-600 text-2xl mb-2"></i>
+                <p class="text-xs">غاز</p>
+            </div>
+            <div onclick="payService('الإنترنت المنزلي')" class="service-card p-4 rounded-3xl text-center cursor-pointer">
+                <i class="fas fa-wifi text-blue-400 text-2xl mb-2"></i>
+                <p class="text-xs">إنترنت</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function payService(serviceName) {
+            const amount = prompt(`أدخل المبلغ المطلوب لـ ${serviceName}:`);
+            if (amount && !isNaN(amount)) {
+                if (confirm(`هل تريد تأكيد دفع ${amount} ج.م لـ ${serviceName}؟`)) {
+                    // هنا نربط مع الداتابيز لخصم الرصيد وإضافة إشعار
+                    alert("تمت العملية بنجاح! سيتم الخصم من رصيدك.");
+                }
+            }
+        }
+    </script>
+    <script src="theme.js"></script>
+</body>
+</html>

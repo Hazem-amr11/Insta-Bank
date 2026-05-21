@@ -1,0 +1,55 @@
+async function handleSignup() {
+            document.getElementById('termsModal').classList.add('hidden');
+            const btn = document.getElementById('signupBtn');
+            const name = document.getElementById('name').value;
+            const nid = document.getElementById('nid').value;
+            const phone = document.getElementById('phone').value;
+            const email = document.getElementById('email').value;
+            const pass = document.getElementById('newPass').value;
+
+            btn.innerHTML = '<i class="fas fa-spinner animate-spin"></i> جاري إرسال كود التحقق...';
+            btn.disabled = true;
+
+            try {
+                // 1. التأكد أن رقم الهاتف غير مسجل مسبقاً
+                const phoneCheck = await db.ref('users').orderByChild('phone').equalTo(phone).once('value');
+                if (phoneCheck.exists()) {
+                    alert("رقم الهاتف هذا مسجل بالفعل بحساب آخر!");
+                    resetBtn();
+                    return;
+                }
+
+                // 2. التأكد أن الرقم القومي غير مسجل مسبقاً
+                const nidCheck = await db.ref('users/' + nid).once('value');
+                if (nidCheck.exists()) {
+                    alert("الرقم القومي هذا مسجل بالفعل!");
+                    resetBtn();
+                    return;
+                }
+
+                // --- التعديل الجوهري هنا ---
+                
+                // 3. حفظ البيانات مؤقتاً في المتصفح (ليس في قاعدة البيانات بعد)
+                const tempUserData = {
+                    fullName: name,
+                    nid: nid,
+                    phone: phone,
+                    email: email,
+                    password: pass,
+                    balance: 10000, 
+                    createdAt: new Date().toLocaleString(),
+                    type: 'new_registration' // علامة عشان صفحة الـ OTP تعرف إن ده تسجيل جديد
+                };
+                
+                localStorage.setItem('temp_user_data', JSON.stringify(tempUserData));
+
+                // 4. التحويل لصفحة الـ OTP
+                setTimeout(() => {
+                    window.location.href = 'otp.html'; 
+                }, 1000);
+
+            } catch (error) {
+                alert("خطأ: " + error.message);
+                resetBtn();
+            }
+        }

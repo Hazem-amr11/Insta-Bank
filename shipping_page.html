@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <button onclick="toggleTheme()" class="w-10 h-10 glass rounded-full flex items-center justify-center text-yellow-400">
+    <i id="themeIcon" class="fas fa-moon"></i>
+</button>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>InstaBank | شحن الرصيد</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script src="https://www.gstatic.com/firebasejs/9.1.3/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.1.3/firebase-database-compat.js"></script>
+
+    <style>
+    /* 1. المتغيرات للنظامين */
+    :root {
+        --bg: #070b14;
+        --text: #ffffff;
+        --card-bg: rgba(255, 255, 255, 0.03);
+        --card-border: rgba(255, 255, 255, 0.05);
+        --quick-amount-bg: rgba(255, 255, 255, 0.05);
+        --swal-bg: #111827;
+    }
+
+    body.light-mode {
+        --bg: #f1f5f9;
+        --text: #1e293b;
+        --card-bg: #ffffff;
+        --card-border: rgba(0, 0, 0, 0.05);
+        --quick-amount-bg: #e2e8f0;
+        --swal-bg: #ffffff;
+    }
+
+    /* 2. تطبيق التصميم الأساسي */
+    body { 
+        background: var(--bg); 
+        font-family: 'Cairo', sans-serif; 
+        color: var(--text); 
+        min-height: 100vh; 
+        transition: background 0.5s ease, color 0.3s ease; 
+    }
+
+    .network-card { 
+        background: var(--card-bg); 
+        border: 2px solid var(--card-border); 
+        transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); 
+        color: var(--text);
+    }
+
+    .network-card:hover { transform: translateY(-5px); }
+
+    /* لما تختار الشبكة (Active) */
+    .network-card.active { 
+        border-color: currentColor; 
+        background: rgba(255, 255, 255, 0.1); 
+        box-shadow: 0 10px 25px -5px currentColor; 
+    }
+    
+    body.light-mode .network-card.active {
+        background: #f8fafc;
+        box-shadow: 0 10px 20px -5px rgba(0,0,0,0.1);
+    }
+
+    /* تأثيرات الألوان للشبكات (خلفيات داكنة للمود الليلي) */
+    .theme-vodafone { background: #1a0505; }
+    .theme-etisalat { background: #0d1205; }
+    .theme-orange { background: #1a1105; }
+    .theme-we { background: #0f0a1a; }
+
+    /* تعديل الألوان للمود الفاتح عشان متكونش غامقة بزيادة */
+    body.light-mode .theme-vodafone { background: #fff1f1; border-color: #ef4444; }
+    body.light-mode .theme-etisalat { background: #f7fee7; border-color: #84cc16; }
+    body.light-mode .theme-orange { background: #fff7ed; border-color: #f97316; }
+    body.light-mode .theme-we { background: #faf5ff; border-color: #a855f7; }
+
+    /* مبالغ الشحن السريعة */
+    .quick-amount { 
+        background: var(--quick-amount-bg);
+        transition: all 0.3s ease; 
+        color: var(--text);
+    }
+    
+    .quick-amount:hover, .quick-amount:focus { 
+        background: #a855f7; /* لون الماركة الموحد */
+        color: white; 
+        transform: scale(1.1); 
+        outline: none; 
+    }
+
+    /* إلغاء أسهم الأرقام */
+    input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    
+    /* تنبيهات SweetAlert */
+    .swal2-popup { 
+        background: var(--swal-bg) !important; 
+        color: var(--text) !important; 
+        border-radius: 2rem !important; 
+        border: 1px solid var(--card-border) !important;
+    }
+</style>
+</head>
+<body class="p-6" onload="initRecharge()">
+
+    <div class="max-w-xl mx-auto">
+        <div class="flex justify-between items-center mb-10">
+            <div>
+                <h1 class="text-3xl font-bold">شحن الرصيد</h1>
+                <p class="text-gray-500 text-sm mt-1">اشحن موبايلك في ثواني</p>
+            </div>
+            <button onclick="window.location.href='dashboard.html'" class="bg-white/5 p-4 rounded-2xl hover:bg-white/10 border border-white/10 transition-all">
+                <i class="fas fa-arrow-left"></i>
+            </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4 mb-8">
+            <button onclick="selectProvider('فودافون', 'vodafone', this)" class="network-card p-6 rounded-[2rem] text-center text-[#e60000]" tabindex="0">
+                <i class="fas fa-circle-dot text-4xl mb-3"></i>
+                <div class="font-bold text-lg">فودافون</div>
+            </button>
+            <button onclick="selectProvider('اتصالات', 'etisalat', this)" class="network-card p-6 rounded-[2rem] text-center text-[#8ec33f]" tabindex="0">
+                <i class="fas fa-leaf text-4xl mb-3"></i>
+                <div class="font-bold text-lg">اتصالات</div>
+            </button>
+            <button onclick="selectProvider('أورانج', 'orange', this)" class="network-card p-6 rounded-[2rem] text-center text-[#ff6600]" tabindex="0">
+                <i class="fas fa-sun text-4xl mb-3"></i>
+                <div class="font-bold text-lg">أورانج</div>
+            </button>
+            <button onclick="selectProvider('وي', 'we', this)" class="network-card p-6 rounded-[2rem] text-center text-[#9c27b0]" tabindex="0">
+                <i class="fas fa-w text-4xl mb-3"></i>
+                <div class="font-bold text-lg">وي (WE)</div>
+            </button>
+        </div>
+
+        <div class="bg-white/5 p-8 rounded-[3rem] border border-white/10 backdrop-blur-sm space-y-6">
+            <div>
+                <label class="text-xs text-gray-500 mr-4 mb-2 block uppercase tracking-widest">رقم الموبايل</label>
+                <div class="relative">
+                    <input type="number" id="phoneNum" placeholder="01xxxxxxxxx" 
+                        class="w-full bg-white/5 border border-white/10 p-5 rounded-3xl outline-none text-center text-2xl font-bold tracking-widest focus:border-purple-500 focus:bg-white/10 transition-all">
+                    <i class="fas fa-mobile-alt absolute left-6 top-6 text-gray-600"></i>
+                </div>
+            </div>
+
+            <div>
+                <label class="text-xs text-gray-500 mr-4 mb-2 block uppercase tracking-widest">المبلغ المراد شحنه</label>
+                <div class="grid grid-cols-4 gap-3 mb-4">
+                    <button onclick="setAmount(10)" class="quick-amount bg-white/5 p-3 rounded-2xl font-bold border border-white/10">10</button>
+                    <button onclick="setAmount(20)" class="quick-amount bg-white/5 p-3 rounded-2xl font-bold border border-white/10">20</button>
+                    <button onclick="setAmount(50)" class="quick-amount bg-white/5 p-3 rounded-2xl font-bold border border-white/10">50</button>
+                    <button onclick="setAmount(100)" class="quick-amount bg-white/5 p-3 rounded-2xl font-bold border border-white/10">100</button>
+                </div>
+                <input type="number" id="rechargeAmount" placeholder="أو اكتب مبلغ مخصص" 
+                    class="w-full bg-white/5 border border-white/10 p-5 rounded-3xl outline-none text-center text-xl font-bold focus:border-purple-500 transition-all">
+            </div>
+
+            <button onclick="confirmRecharge()" id="chargeBtn" class="w-full bg-gradient-to-r from-purple-600 to-blue-600 p-5 rounded-3xl font-bold text-lg shadow-2xl shadow-purple-600/30 hover:scale-[1.02] active:scale-95 transition-all mt-4">
+                تأكيد العملية
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyBpASxwvSTdpmRZxq95r_jIxPgUz5tuKGU",
+            authDomain: "insta-bank-21e98.firebaseapp.com",
+            databaseURL: "https://insta-bank-21e98-default-rtdb.firebaseio.com/",
+            projectId: "insta-bank-21e98",
+            storageBucket: "insta-bank-21e98.firebasestorage.app",
+            messagingSenderId: "115366060748",
+            appId: "1:115366060748:web:1caa4fcd8e3ecc0beed869"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+        const userNid = localStorage.getItem('userNid');
+
+        let selectedProvider = "";
+
+        function speak(text) {
+            const msg = new SpeechSynthesisUtterance(text);
+            msg.lang = 'ar-EG';
+            window.speechSynthesis.speak(msg);
+        }
+
+        function initRecharge() {
+            setTimeout(() => speak("اختر شركة الاتصالات ورقم الموبايل"), 500);
+        }
+
+        function selectProvider(name, theme, el) {
+            selectedProvider = name;
+            speak("شبكة " + name);
+            
+            // تحديث الشكل البصري
+            document.querySelectorAll('.network-card').forEach(c => c.classList.remove('active'));
+            el.classList.add('active');
+            
+            // تغيير ثيم الصفحة
+            document.body.className = 'p-6 theme-' + theme;
+        }
+
+        function setAmount(val) {
+            document.getElementById('rechargeAmount').value = val;
+            speak(val + " جنيه");
+        }
+
+        async function confirmRecharge() {
+            const phone = document.getElementById('phoneNum').value;
+            const amount = parseFloat(document.getElementById('rechargeAmount').value);
+            const btn = document.getElementById('chargeBtn');
+
+            if (!selectedProvider) return Swal.fire('تنبيه', 'اختر الشبكة أولاً', 'info');
+            if (!phone || phone.length < 11) return Swal.fire('خطأ', 'رقم الموبايل غير صحيح', 'error');
+            if (!amount || amount <= 0) return Swal.fire('خطأ', 'أدخل مبلغ الشحن', 'error');
+
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner animate-spin"></i> جاري الشحن...';
+
+            try {
+                const snapshot = await db.ref('users/' + userNid).once('value');
+                const userData = snapshot.val();
+
+                if (userData.balance >= amount) {
+                    const newBalance = userData.balance - amount;
+                    
+                    // تحديث Firebase
+                    await db.ref('users/' + userNid).update({ balance: newBalance });
+                    await db.ref('transactions/' + userNid).push({
+                        type: "شحن رصيد " + selectedProvider,
+                        amount: -amount,
+                        phone: phone,
+                        date: new Date().toLocaleString('ar-EG')
+                    });
+
+                    speak("تم شحن رصيدك بنجاح");
+                    await Swal.fire({
+                        icon: 'success',
+                        title: 'تم الشحن!',
+                        text: `تم شحن ${amount} ج.م لـ ${selectedProvider}`,
+                        confirmButtonColor: '#7e22ce'
+                    });
+                    window.location.href = 'dashboard.html';
+                } else {
+                    speak("عذراً، رصيدك لا يكفي");
+                    Swal.fire('فشل العملية', 'رصيدك غير كافٍ', 'error');
+                }
+            } catch (err) {
+                Swal.fire('خطأ', 'حدثت مشكلة في الاتصال', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = 'تأكيد العملية';
+            }
+        }
+    </script>
+    <script src="theme.js"></script>
+</body>
+</html>

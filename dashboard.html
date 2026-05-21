@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>InstaBank | لوحة التحكم</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script> 
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script src="https://www.gstatic.com/firebasejs/9.1.3/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.1.3/firebase-database-compat.js"></script>
+
+    <style>
+        :root { --bg: #070b14; --text: white; --glass: rgba(255, 255, 255, 0.03); --border: rgba(255, 255, 255, 0.1); }
+        body.light-mode { --bg: #f1f5f9; --text: #1e293b; --glass: rgba(0, 0, 0, 0.05); --border: rgba(0, 0, 0, 0.1); }
+        body { background: var(--bg); font-family: 'Cairo', sans-serif; color: var(--text); overflow-x: hidden; padding-bottom: 100px; transition: 0.3s ease; }
+        .glass { background: var(--glass); border: 1px solid var(--border); backdrop-filter: blur(10px); }
+        .visa-card { background: linear-gradient(135deg, #4338ca 0%, #7e22ce 100%); transition: all 0.4s ease; box-shadow: 0 20px 50px rgba(126, 34, 206, 0.2); cursor: pointer; }
+        .hidden-balance { filter: blur(8px); transition: all 0.5s ease; }
+        button:active { transform: scale(0.95); }
+        .swal2-popup { background: #1e293b !important; color: white !important; border-radius: 2rem !important; }
+        #reader video { border-radius: 1.5rem; }
+    </style>
+</head>
+<body id="mainBody">
+ <div class="flex justify-between items-center p-4">
+    <button onclick="toggleMenu()" class="w-10 h-10 flex flex-col justify-center items-center gap-1.5 bg-white/5 rounded-xl border border-white/10 active:scale-90 transition-all">
+        <div class="w-5 h-0.5 bg-blue-400 rounded-full"></div>
+        <div class="w-5 h-0.5 bg-white rounded-full"></div>
+        <div class="w-5 h-0.5 bg-blue-400 rounded-full shadow-[0_0_8px_rgba(96,165,250,0.5)]"></div>
+    </button>
+    <img src="Gemini_Generated_Image_x3sh6lx3sh6lx3sh.png" class="h-6" alt="InstaBank"> </div>
+    <header class="flex justify-between items-center p-6 max-w-5xl mx-auto">
+        <div class="flex items-center gap-3">
+            <div class="w-12 h-12 bg-purple-600 rounded-2xl flex items-center justify-center shadow-lg shadow-purple-600/30">
+                <i class="fas fa-university text-white text-xl"></i>
+            </div>
+            <div>
+                <p class="text-[10px] text-gray-500">مرحباً بك،</p>
+                <h1 class="text-lg font-bold" id="userName">جاري التحميل...</h1>
+            </div>
+        </div>
+        <div class="flex gap-2">
+            <button onclick="showTerms()" class="w-10 h-10 glass rounded-full flex items-center justify-center text-blue-400">
+                <i class="fas fa-file-contract"></i>
+            </button>
+            <button onclick="toggleTheme()" class="w-10 h-10 glass rounded-full flex items-center justify-center text-yellow-400">
+                <i id="themeIcon" class="fas fa-moon"></i>
+            </button>
+            <button onclick="logout()" class="w-10 h-10 glass rounded-full flex items-center justify-center text-red-400 hover:bg-red-500/10 transition-colors">
+                <i class="fas fa-power-off"></i>
+            </button>
+        </div>
+    </header>
+
+    <main class="max-w-5xl mx-auto px-4 space-y-6">
+        <div onclick="openMyQr()" class="visa-card p-8 rounded-[2.5rem] relative overflow-hidden group">
+            <div class="flex justify-between items-start mb-10 relative z-10">
+                <div>
+                    <p class="text-white/60 text-xs mb-1">الرصيد المتاح</p>
+                    <div class="flex items-center gap-3">
+                        <h2 id="balanceAmount" class="text-4xl font-bold tracking-tight hidden-balance">0.00</h2>
+                        <span class="text-sm opacity-70">ج.م</span>
+                        <button onclick="event.stopPropagation(); openAuthModal()" class="text-white/80 hover:text-white">
+                            <i id="eyeIcon" class="fas fa-eye-slash text-xl"></i>
+                        </button>
+                    </div>
+                </div>
+                <div onclick="event.stopPropagation(); openAuthModal()" class="w-12 h-12 bg-white/20 rounded-full flex items-center justify-center backdrop-blur-md cursor-pointer">
+                   <i class="fas fa-fingerprint text-white text-xl"></i>
+                </div>
+            </div>
+            <div class="flex justify-between items-end relative z-10">
+                <div>
+                    <p class="font-mono text-lg tracking-[0.3em] opacity-80" id="displayNid">**** 0000</p>
+                    <p class="text-[10px] mt-2 opacity-50 uppercase tracking-widest">Digital Platinum Card</p>
+                </div>
+                <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/2/2a/Mastercard-logo.svg/1280px-Mastercard-logo.svg.png" class="h-8 opacity-80">
+            </div>
+        </div>
+
+        <div class="grid grid-cols-6 gap-2 px-1 text-center font-bold">
+            <button onclick="openTransferModal()" class="flex flex-col items-center gap-2">
+                <div class="w-12 h-12 glass rounded-xl flex items-center justify-center text-blue-400 text-lg"><i class="fas fa-paper-plane"></i></div>
+                <span class="text-[9px]">تحويل</span>
+            </button>
+            <button onclick="openRequestModal()" class="flex flex-col items-center gap-2">
+                <div class="w-12 h-12 glass rounded-xl flex items-center justify-center text-purple-400 text-lg"><i class="fas fa-hand-holding-dollar"></i></div>
+                <span class="text-[9px]">طلب</span>
+            </button>
+            <button onclick="openScanner()" class="flex flex-col items-center gap-2">
+                <div class="w-12 h-12 glass rounded-xl flex items-center justify-center text-red-400 text-lg"><i class="fas fa-qrcode"></i></div>
+                <span class="text-[9px]">سكان</span>
+            </button>
+            <button onclick="window.location.href='billing_page.html'" class="flex flex-col items-center gap-2">
+                <div class="w-12 h-12 glass rounded-xl flex items-center justify-center text-green-400 text-lg"><i class="fas fa-receipt"></i></div>
+                <span class="text-[9px]">فواتير</span>
+            </button>
+            <button onclick="window.location.href='shipping_page.html'" class="flex flex-col items-center gap-2">
+                <div class="w-12 h-12 glass rounded-xl flex items-center justify-center text-orange-400 text-lg"><i class="fas fa-mobile-alt"></i></div>
+                <span class="text-[9px]">شحن</span>
+            </button>
+            <button onclick="window.location.href='guardian.html'" class="flex flex-col items-center gap-2">
+                 <div class="w-12 h-12 glass rounded-xl flex items-center justify-center text-blue-400 text-lg shadow-lg shadow-blue-500/20">
+                  <i class="fas fa-user-shield"></i>
+                 </div>
+                <span class="text-[9px]">الوصي</span>
+            </button>
+        </div>
+
+        <div class="glass rounded-[2.5rem] p-6 mx-2">
+            <h3 class="font-bold text-sm mb-4">تحليل المصاريف 📊</h3>
+            <div class="h-[200px] relative flex justify-center">
+                <canvas id="budgetChart"></canvas>
+            </div>
+            <div id="chartLegend" class="grid grid-cols-2 gap-2 mt-4 text-[10px]"></div>
+        </div>
+
+        <div class="glass rounded-[2.5rem] p-6 mx-2">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="font-bold text-sm">أهدافي (الخزنة) 🎯</h3>
+                <button onclick="openSavingModal()" class="w-8 h-8 bg-purple-600/20 text-purple-400 rounded-full flex items-center justify-center">
+                    <i class="fas fa-plus"></i>
+                </button>
+            </div>
+            <div id="savingsContainer" class="space-y-4">
+                <p id="noGoalsText" class="text-[10px] text-gray-500 text-center py-4">لا توجد أهداف حالياً..</p>
+            </div>
+        </div>
+
+        <div class="glass rounded-[2.5rem] p-6 mx-2">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="font-bold text-sm">آخر المعاملات</h3>
+                <button class="text-[10px] text-purple-400 hover:underline">عرض الكل</button>
+            </div>
+            <div id="transactionsList" class="space-y-4"></div>
+        </div>
+    </main>
+
+    <div id="transferModal" class="hidden fixed inset-0 z-50 flex items-end justify-center bg-black/90 backdrop-blur-md">
+        <div class="bg-[#0f172a] w-full max-w-md rounded-t-[3rem] p-8 text-right">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-xl font-bold text-blue-400">تحويل أموال</h3>
+                <button onclick="closeModal('transferModal')" class="text-gray-500"><i class="fas fa-times text-xl"></i></button>
+            </div>
+            <div class="space-y-4">
+                <input type="number" id="receiverPhone" oninput="lookupUser('receiverPhone', 'receiverNameHint', 'transfer')" placeholder="رقم موبايل المستلم" class="w-full bg-white/5 border border-white/10 p-5 rounded-2xl text-center outline-none focus:border-blue-500 text-white">
+                <p id="receiverNameHint" class="text-[11px] text-center font-bold h-4"></p>
+                <input type="number" id="transferAmount" placeholder="المبلغ" class="w-full bg-white/5 border border-white/10 p-5 rounded-2xl text-center text-3xl font-bold text-green-400 outline-none">
+                <button onclick="executeTransfer()" class="w-full bg-blue-600 p-5 rounded-2xl font-bold text-white">تأكيد الإرسال</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="requestModal" class="hidden fixed inset-0 z-50 flex items-end justify-center bg-black/90 backdrop-blur-md">
+        <div class="bg-[#0f172a] w-full max-w-md rounded-t-[3rem] p-8 text-right">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-xl font-bold text-purple-400">طلب مبلغ</h3>
+                <button onclick="closeModal('requestModal')" class="text-gray-500"><i class="fas fa-times text-xl"></i></button>
+            </div>
+            <div class="space-y-4">
+                <input type="number" id="requestPhone" oninput="lookupUser('requestPhone', 'requestNameHint', 'request')" placeholder="رقم الموبايل" class="w-full bg-white/5 border border-white/10 p-5 rounded-2xl text-center outline-none text-white">
+                <p id="requestNameHint" class="text-[11px] text-center font-bold h-4"></p>
+                <input type="number" id="requestAmount" placeholder="المبلغ" class="w-full bg-white/5 border border-white/10 p-5 rounded-2xl text-center text-3xl font-bold text-purple-400 outline-none">
+                <button onclick="sendPaymentRequest()" class="w-full bg-purple-600 p-5 rounded-2xl font-bold text-white">إرسال الطلب</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="authModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/95 backdrop-blur-md p-4">
+        <div class="bg-[#1e293b] p-8 rounded-[2.5rem] w-full max-w-sm text-center border border-white/10">
+            <i class="fas fa-fingerprint text-purple-500 text-4xl mb-4"></i>
+            <h3 class="text-xl font-bold mb-6 text-white">تأكيد الهوية</h3>
+            <input type="password" id="confirmPass" placeholder="كلمة السر" class="w-full bg-white/5 border border-white/10 p-4 rounded-2xl text-center mb-6 outline-none text-white">
+            <button onclick="checkAuth()" class="w-full bg-purple-600 p-4 rounded-2xl font-bold text-white">دخول</button>
+            <button onclick="closeModal('authModal')" class="mt-4 text-gray-500 text-sm">إلغاء</button>
+        </div>
+    </div>
+
+    <div id="myQrModal" class="hidden fixed inset-0 z-[60] flex items-center justify-center bg-black/95 p-4">
+        <div class="bg-white w-full max-w-sm rounded-[3rem] p-8 text-center text-gray-900">
+            <h3 class="text-xl font-bold mb-2">كود الاستلام</h3>
+            <div id="qrcodeDisplay" class="flex justify-center mb-6 p-4 bg-gray-50 rounded-3xl min-h-[232px]"></div>
+            <p class="font-bold text-lg" id="qrMyName">---</p>
+            <p class="text-gray-400 text-sm mb-6" id="qrMyPhone">01xxxxxxxxx</p>
+            <button onclick="closeModal('myQrModal')" class="bg-black text-white px-8 py-3 rounded-2xl font-bold">إغلاق</button>
+        </div>
+    </div>
+
+    <div id="scannerModal" class="hidden fixed inset-0 z-[60] flex items-center justify-center bg-black/95 p-4">
+        <div class="bg-[#1e293b] w-full max-w-sm rounded-[2.5rem] p-6 text-center border border-white/10">
+            <h3 class="text-xl font-bold mb-4 text-white">امسح كود QR</h3>
+            <div id="reader" class="overflow-hidden rounded-2xl bg-black mb-4"></div>
+            <button onclick="closeScanner()" class="text-gray-500 font-bold">إلغاء</button>
+        </div>
+    </div>
+
+    <div id="savingModal" class="hidden fixed inset-0 z-50 flex items-end justify-center bg-black/90 backdrop-blur-md">
+        <div class="bg-[#0f172a] w-full max-w-md rounded-t-[3rem] p-8 text-right">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-xl font-bold text-purple-400">إنشاء هدف ادخار</h3>
+                <button onclick="closeModal('savingModal')" class="text-gray-500"><i class="fas fa-times text-xl"></i></button>
+            </div>
+            <div class="space-y-4">
+                <input type="text" id="goalName" placeholder="ناوي تحوش لإيه؟" class="w-full bg-white/5 border border-white/10 p-4 rounded-2xl text-right outline-none text-white">
+                <input type="number" id="goalTarget" placeholder="المبلغ المطلوب" class="w-full bg-white/5 border border-white/10 p-4 rounded-2xl text-center text-2xl font-bold text-green-400 outline-none">
+                <button onclick="createSavingGoal()" class="w-full bg-purple-600 p-5 rounded-2xl font-bold text-white">بدء التحويش</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. إعدادات Firebase ---
+        const firebaseConfig = {
+            apiKey: "AIzaSyBpASxwvSTdpmRZxq95r_jIxPgUz5tuKGU",
+            authDomain: "insta-bank-21e98.firebaseapp.com",
+            databaseURL: "https://insta-bank-21e98-default-rtdb.firebaseio.com/",
+            projectId: "insta-bank-21e98",
+            storageBucket: "insta-bank-21e98.firebasestorage.app",
+            messagingSenderId: "115366060748",
+            appId: "1:115366060748:web:1caa4fcd8e3ecc0beed869"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+        const myNid = localStorage.getItem('userNid');
+        let budgetChart;
+
+        if (!myNid) window.location.href = 'login.html';
+
+        // --- رادار الوصي الرقمي (جديد: يراقب الطلبات في الخلفية) ---
+        function startGuardianRadar(phone) {
+            const phoneStr = String(phone).trim();
+            db.ref('guardian_requests/' + phoneStr).on('child_added', (snap) => {
+                const request = snap.val();
+                const requestId = snap.key;
+                if (request.status === 'pending') {
+                    Swal.fire({
+                        title: 'طلب تحويل معلق 🛡️',
+                        html: `المستخدم <b>${request.fromName}</b> يطلب تحويل مبلغ <br><b class="text-2xl text-green-500">${request.amount} ج.م</b><br> إلى ${request.toName}`,
+                        icon: 'warning',
+                        showCancelButton: true,
+                        confirmButtonText: 'موافقة وتوقيع ✅',
+                        cancelButtonText: 'رفض العملية ❌',
+                        confirmButtonColor: '#10b981',
+                        cancelButtonColor: '#ef4444',
+                        allowOutsideClick: false
+                    }).then(async (result) => {
+                        if (result.isConfirmed) {
+                            await processGuardianApproval(phoneStr, requestId, request);
+                        } else {
+                            await db.ref('guardian_requests/' + phoneStr + '/' + requestId).update({ status: 'rejected' });
+                        }
+                    });
+                }
+            });
+        }
+
+        async function processGuardianApproval(guardianPhone, requestId, request) {
+            try {
+                const senderRef = db.ref('users/' + request.fromNid);
+                const senderSnap = await senderRef.get();
+                const senderData = senderSnap.val();
+
+                if (senderData.balance < request.amount) {
+                    await db.ref('guardian_requests/' + guardianPhone + '/' + requestId).update({ status: 'failed_no_balance' });
+                    return Swal.fire('فشل', 'رصيد الراسل لا يكفي حالياً!', 'error');
+                }
+
+                const receiverRef = db.ref('users/' + request.toNid);
+                const receiverSnap = await receiverRef.get();
+                const receiverData = receiverSnap.val();
+                const date = new Date().toLocaleString('ar-EG');
+
+                await senderRef.update({ balance: senderData.balance - request.amount });
+                await receiverRef.update({ balance: receiverData.balance + request.amount });
+
+                await db.ref('transactions/' + request.fromNid).push({ type: "تحويل (بموافقة الوصي)", amount: -request.amount, date: date });
+                await db.ref('transactions/' + request.toNid).push({ type: "استلام (عبر وصي)", amount: request.amount, date: date });
+                await db.ref('guardian_requests/' + guardianPhone + '/' + requestId).update({ status: 'approved' });
+
+                Swal.fire('تم التنفيذ!', 'تم تحويل المبلغ بنجاح.', 'success');
+            } catch (error) {
+                Swal.fire('خطأ', 'حدثت مشكلة أثناء التنفيذ', 'error');
+            }
+        }
+
+        // --- 2. جلب بيانات المستخدم وتفعيل الرادار ---
+        db.ref('users/' + myNid).on('value', (snap) => {
+            if (snap.exists()) {
+                window.currentUser = snap.val();
+                document.getElementById('userName').innerText = window.currentUser.fullName;
+                document.getElementById('balanceAmount').innerText = window.currentUser.balance.toLocaleString();
+                document.getElementById('displayNid').innerText = "**** " + myNid.slice(-4);
+                
+                // تفعيل الرادار لو المستخدم وصي لشخص آخر
+                if(window.currentUser.phone) {
+                    startGuardianRadar(window.currentUser.phone);
+                }
+            }
+        });
+
+        // --- باقي وظائف النظام (ثيم، تحويل، طلبات، خزنة، إلخ) ---
+        function toggleTheme() {
+            const body = document.getElementById('mainBody');
+            const icon = document.getElementById('themeIcon');
+            body.classList.toggle('light-mode');
+            const isLight = body.classList.contains('light-mode');
+            icon.classList.replace(isLight ? 'fa-moon' : 'fa-sun', isLight ? 'fa-sun' : 'fa-moon');
+            localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        }
+        if(localStorage.getItem('theme') === 'light') toggleTheme();
+
+        db.ref('requests/' + myNid).on('child_added', (snap) => {
+            const req = snap.val();
+            if (req.status === 'pending') {
+                Swal.fire({
+                    title: 'طلب دفع جديد 💸',
+                    text: `${req.fromName} يطلب منك ${req.amount} ج.م`,
+                    icon: 'info',
+                    showCancelButton: true,
+                    confirmButtonText: 'ادفعله',
+                    cancelButtonText: 'رفض',
+                    confirmButtonColor: '#22c55e',
+                    cancelButtonColor: '#ef4444'
+                }).then(async (result) => {
+                    if (result.isConfirmed) processRequestPayment(req, snap.key);
+                    else db.ref('requests/' + myNid + '/' + snap.key).update({ status: 'rejected' });
+                });
+            }
+        });
+
+        async function processRequestPayment(req, reqKey) {
+            if (window.currentUser.balance < req.amount) return Swal.fire('فشل', 'رصيدك لا يكفي!', 'error');
+            const date = new Date().toLocaleString('ar-EG');
+            await db.ref('users/' + myNid).update({ balance: window.currentUser.balance - req.amount });
+            const sRef = db.ref('users/' + req.fromNid);
+            const sSnap = await sRef.get();
+            await sRef.update({ balance: sSnap.val().balance + req.amount });
+            await db.ref('requests/' + myNid + '/' + reqKey).update({ status: 'completed' });
+            await db.ref('transactions/' + myNid).push({ type: "دفع طلب لـ " + req.fromName, amount: -req.amount, date: date });
+            await db.ref('transactions/' + req.fromNid).push({ type: "استلام طلب من " + window.currentUser.fullName, amount: req.amount, date: date });
+            Swal.fire('تم الدفع', 'تم بنجاح', 'success');
+        }
+
+        function lookupUser(inputId, hintId, type) {
+            const phone = document.getElementById(inputId).value;
+            const hint = document.getElementById(hintId);
+            if (phone.length === 11) {
+                db.ref('users').orderByChild('phone').equalTo(phone).once('value', (snap) => {
+                    if (snap.exists()) {
+                        const tid = Object.keys(snap.val())[0];
+                        const tdata = snap.val()[tid];
+                        if (tid === myNid) {
+                            hint.innerText = "❌ ده رقمك!"; hint.className = "text-orange-400 text-center";
+                        } else {
+                            hint.innerText = "✅ إلى: " + tdata.fullName; hint.className = "text-green-400 text-center";
+                            if(type === 'transfer') { window.targetId = tid; window.targetData = tdata; }
+                            else { window.targetRequestId = tid; window.targetRequestData = tdata; }
+                        }
+                    } else { hint.innerText = "❌ رقم غير مسجل"; hint.className = "text-red-400 text-center"; }
+                });
+            }
+        }
+async function executeTransfer() {
+            const amount = parseFloat(document.getElementById('transferAmount').value);
+            if (!window.targetId || isNaN(amount) || amount <= 0) return Swal.fire('خطأ', 'بيانات غير صحيحة', 'error');
+            if (amount > window.currentUser.balance) return Swal.fire('خطأ', 'رصيدك لا يكفي!', 'error');
+
+            const safeLimit = parseFloat(window.currentUser.safeLimit) || 0;
+            if (window.currentUser.guardianActive === true && amount > safeLimit) {
+                const { isConfirmed } = await Swal.fire({
+                    title: 'محتاج موافقة وصي! 🛡️',
+                    text: `المبلغ أكبر من حد الأمان (${safeLimit}). نرسل طلب لوصيك؟`,
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonText: 'إرسال الطلب',
+                    cancelButtonText: 'إلغاء'
+                });
+
+                if (isConfirmed) {
+                    const gPhone = String(window.currentUser.guardianPhone).trim();
+                    await db.ref('guardian_requests/' + gPhone).push({
+                        fromName: window.currentUser.fullName,
+                        fromNid: myNid,
+                        amount: amount,
+                        toName: window.targetData.fullName,
+                        toNid: window.targetId,
+                        status: 'pending',
+                        date: new Date().toLocaleString('ar-EG')
+                    });
+                    Swal.fire('تم الإرسال', 'وصيك جاله إشعار للموافقة.', 'success');
+                    closeModal('transferModal');
+                }
+                return;
+            }
+
+            const { value: password } = await Swal.fire({
+                title: 'تأكيد العملية',
+                text: `تحويل ${amount} ج.م إلى ${window.targetData.fullName}؟`,
+                input: 'password',
+                inputPlaceholder: 'كلمة السر'
+            });
+
+            if (password === window.currentUser.password) {
+                const date = new Date().toLocaleString('ar-EG');
+                const transId = 'TXN' + Math.floor(100000 + Math.random() * 900000);
+
+                await db.ref('users/' + myNid).update({ balance: window.currentUser.balance - amount });
+                await db.ref('users/' + window.targetId).update({ balance: window.targetData.balance + amount });
+                await db.ref('transactions/' + myNid).push({ type: "تحويل صادرة", amount: -amount, date: date, transId: transId });
+                await db.ref('transactions/' + window.targetId).push({ type: "تحويل واردة", amount: amount, date: date, transId: transId });
+
+                // حفظ بيانات الإيصال قبل الانتقال
+                const invoiceData = {
+                    amount: amount,
+                    receiver: window.targetData.fullName,
+                    sender: window.currentUser.fullName,
+                    date: date,
+                    transId: transId
+                };
+                localStorage.setItem('lastInvoice', JSON.stringify(invoiceData));
+                
+                window.location.href = 'receipt.html';
+
+            } else {
+                Swal.fire('خطأ', 'كلمة السر غير صحيحة', 'error');
+            }
+        }
+        async function sendPaymentRequest() {
+            const amount = parseFloat(document.getElementById('requestAmount').value);
+            if (!window.targetRequestId || !amount) return Swal.fire('خطأ', 'بيانات ناقصة', 'error');
+            await db.ref('requests/' + window.targetRequestId).push({
+                fromName: window.currentUser.fullName,
+                fromNid: myNid,
+                amount: amount,
+                status: 'pending'
+            });
+            Swal.fire('تم', 'تم إرسال طلبك', 'success');
+            closeModal('requestModal');
+        }
+
+        db.ref('transactions/' + myNid).on('value', (snap) => {
+            const list = document.getElementById('transactionsList');
+            list.innerHTML = "";
+            const txData = snap.val() || {};
+            Object.keys(txData).reverse().slice(0, 5).forEach((key) => {
+                const tx = txData[key];
+                list.innerHTML += `<div class="flex justify-between items-center p-4 bg-white/5 rounded-2xl mb-2">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-white/5 flex items-center justify-center">
+                            <i class="fas ${tx.amount > 0 ? 'fa-arrow-down text-green-400' : 'fa-arrow-up text-red-400'}"></i>
+                        </div>
+                        <div><p class="text-xs font-bold">${tx.type}</p><p class="text-[9px] text-gray-500">${tx.date}</p></div>
+                    </div>
+                    <p class="text-sm font-bold ${tx.amount > 0 ? 'text-green-400' : 'text-red-400'}">${tx.amount > 0 ? '+' : ''}${tx.amount} ج.م</p>
+                </div>`;
+            });
+            updateAnalytics(txData);
+        });
+
+        function updateAnalytics(transactions) {
+            const cats = { "شحن": 0, "فواتير": 0, "تحويل": 0, "طلب": 0, "خزنة": 0 };
+            Object.values(transactions).forEach(tx => {
+                if(tx.amount < 0) {
+                    const amt = Math.abs(tx.amount);
+                    if(tx.type.includes("شحن")) cats["شحن"] += amt;
+                    else if(tx.type.includes("فواتير")) cats["فواتير"] += amt;
+                    else if(tx.type.includes("تحويل")) cats["تحويل"] += amt;
+                    else if(tx.type.includes("طلب")) cats["طلب"] += amt;
+                    else if(tx.type.includes("خزنة")) cats["خزنة"] += amt;
+                }
+            });
+            const ctx = document.getElementById('budgetChart').getContext('2d');
+            if(budgetChart) budgetChart.destroy();
+            budgetChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: Object.keys(cats),
+                    datasets: [{
+                        data: Object.values(cats),
+                        backgroundColor: ['#f97316', '#22c55e', '#3b82f6', '#a855f7', '#9333ea'],
+                        borderWidth: 0
+                    }]
+                },
+                options: { cutout: '75%', plugins: { legend: { display: false } } }
+            });
+            document.getElementById('chartLegend').innerHTML = Object.keys(cats).map((l, i) => `
+                <div class="flex items-center gap-2 bg-white/5 p-2 rounded-xl">
+                    <div class="w-2 h-2 rounded-full" style="background:${budgetChart.data.datasets[0].backgroundColor[i]}"></div>
+                    <span class="text-gray-400 text-[8px]">${l}: ${Object.values(cats)[i]} ج.م</span>
+                </div>`).join('');
+        }
+
+        async function createSavingGoal() {
+            const name = document.getElementById('goalName').value;
+            const target = parseFloat(document.getElementById('goalTarget').value);
+            if (!name || !target) return;
+            await db.ref('savings/' + myNid).push({ name, target, saved: 0 });
+            closeModal('savingModal');
+        }
+
+        db.ref('savings/' + myNid).on('value', snap => {
+            const container = document.getElementById('savingsContainer');
+            const goals = snap.val() || {};
+            if (Object.keys(goals).length > 0) {
+                document.getElementById('noGoalsText').classList.add('hidden');
+                container.innerHTML = Object.keys(goals).map(key => {
+                const goal = goals[key];
+        const percent = Math.min((goal.saved / goal.target) * 100, 100).toFixed(0);
+        return `<div class="bg-white/5 p-4 rounded-3xl mb-4 border border-white/5">
+            <div class="flex justify-between text-xs mb-2">
+                <span>${goal.name}</span>
+                <span class="text-purple-400 font-bold">${percent}%</span>
+            </div>
+            <div class="w-full bg-gray-800 h-1.5 rounded-full overflow-hidden">
+                <div class="bg-purple-600 h-full transition-all duration-500" style="width:${percent}%"></div>
+            </div>
+            <div class="flex justify-between mt-4 text-[10px] items-center">
+                <span class="text-gray-400 font-mono">${goal.saved} / ${goal.target} ج.م</span>
+                <div class="flex gap-2">
+                    <button onclick="addToSaving('${key}', ${goal.saved})" class="bg-green-600/20 text-green-400 px-3 py-1.5 rounded-xl border border-green-600/10 active:scale-90 transition-all">إيداع</button>
+                    <button onclick="withdrawSaving('${key}', ${goal.saved})" class="bg-purple-600/20 text-purple-400 px-3 py-1.5 rounded-xl border border-purple-600/10 active:scale-90 transition-all">استرداد</button>
+                </div>
+            </div>
+        </div>`;
+                }).join('');
+            }
+        });
+
+        async function addToSaving(gid, cur) {
+            const { value: amt } = await Swal.fire({ title: 'تحويش', input: 'number' });
+            if (amt && parseFloat(amt) <= window.currentUser.balance) {
+                await db.ref('users/' + myNid).update({ balance: window.currentUser.balance - parseFloat(amt) });
+                await db.ref('savings/' + myNid + '/' + gid).update({ saved: cur + parseFloat(amt) });
+                await db.ref('transactions/' + myNid).push({ type: "إيداع للخزنة", amount: -parseFloat(amt), date: new Date().toLocaleString() });
+            }
+        }
+
+        function openTransferModal() { document.getElementById('transferModal').classList.remove('hidden'); }
+        function openRequestModal() { document.getElementById('requestModal').classList.remove('hidden'); }
+        function openSavingModal() { document.getElementById('savingModal').classList.remove('hidden'); }
+        function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+        function logout() { localStorage.clear(); window.location.href = 'login.html'; }
+
+        function openAuthModal() { document.getElementById('authModal').classList.remove('hidden'); }
+        function checkAuth() {
+            const pass = document.getElementById('confirmPass').value;
+            if(pass === window.currentUser.password) {
+                document.getElementById('balanceAmount').classList.remove('hidden-balance');
+                document.getElementById('eyeIcon').classList.replace('fa-eye-slash', 'fa-eye');
+                closeModal('authModal');
+            } else { Swal.fire('خطأ', 'كلمة السر غلط', 'error'); }
+        }
+
+        function openMyQr() {
+            const qrC = document.getElementById('qrcodeDisplay');
+            qrC.innerHTML = "";
+            new QRCode(qrC, { text: window.currentUser.phone, width: 200, height: 200 });
+            document.getElementById('qrMyName').innerText = window.currentUser.fullName;
+            document.getElementById('qrMyPhone').innerText = window.currentUser.phone;
+            document.getElementById('myQrModal').classList.remove('hidden');
+        }
+
+        function openScanner() {
+            document.getElementById('scannerModal').classList.remove('hidden');
+            const scanner = new Html5Qrcode("reader");
+            scanner.start({ facingMode: "environment" }, { fps: 10, qrbox: 250 }, (text) => {
+                scanner.stop();
+                document.getElementById('scannerModal').classList.add('hidden');
+                document.getElementById('receiverPhone').value = text;
+                lookupUser('receiverPhone', 'receiverNameHint', 'transfer');
+                openTransferModal();
+            });
+            window.currentScanner = scanner;
+        }
+       function closeScanner() {
+    // التأكد إذا كان جهاز المسح شغال فعلاً قبل محاولة إيقافه
+    if (window.html5QrCode && window.html5QrCode.getState() === 2) { 
+        window.html5QrCode.stop().then(() => {
+            document.getElementById('scannerModal').classList.add('hidden');
+        }).catch(err => {
+            console.error("خطأ في إيقاف الكاميرا:", err);
+            document.getElementById('scannerModal').classList.add('hidden');
+        });
+    } else {
+        document.getElementById('scannerModal').classList.add('hidden');
+    }
+}
+        function showTerms() { Swal.fire('الشروط', 'InstaBank تطبيق محاكاة تعليمي فقط.', 'info'); }
+        // ==========================================
+// تعديلات المرحلة الأولى (الإصلاحات)
+// ==========================================
+
+// 1. حل مشكلة إغلاق السكّان (Scanner)
+function closeScanner() {
+    if (window.html5QrCode && window.html5QrCode.getState() === 2) { 
+        window.html5QrCode.stop().then(() => {
+            document.getElementById('scannerModal').classList.add('hidden');
+        }).catch(err => {
+            console.error("خطأ في إيقاف الكاميرا:", err);
+            document.getElementById('scannerModal').classList.add('hidden');
+        });
+    } else {
+        document.getElementById('scannerModal').classList.add('hidden');
+    }
+}
+
+// 2. فانكشن استرداد المبالغ من الخزنة
+async function withdrawSaving(gid, savedAmount) {
+    const amount = parseFloat(savedAmount);
+    if (amount <= 0) return Swal.fire('تنبيه', 'الخزنة فارغة بالفعل', 'info');
+
+    const { isConfirmed } = await Swal.fire({
+        title: 'استرداد من الخزنة',
+        text: `هل تريد تحويل ${amount} ج.م إلى رصيدك الرئيسي؟`,
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonText: 'نعم، استرداد',
+        cancelButtonText: 'إلغاء',
+        confirmButtonColor: '#9333ea'
+    });
+
+    if (isConfirmed) {
+        const newBalance = window.currentUser.balance + amount;
+        // تحديث الرصيد وحذف الهدف
+        await db.ref('users/' + myNid).update({ balance: newBalance });
+        await db.ref('savings/' + myNid + '/' + gid).remove();
+        // إضافة معاملة كشف حساب
+        await db.ref('transactions/' + myNid).push({ 
+            type: "استرداد من الخزنة", 
+            amount: amount, 
+            date: new Date().toLocaleString('ar-EG') 
+        });
+        Swal.fire('تم الاسترداد', 'تمت إضافة المبلغ لرصيدك', 'success');
+    }
+}
+// ==========================================
+    </script>
+    <div id="sideMenu" class="fixed inset-y-0 right-0 w-80 bg-[#0f172a] z-[100] transform translate-x-full transition-transform duration-300 ease-in-out border-l border-white/10 shadow-[-20px_0_50px_rgba(0,0,0,0.5)]">
+    <div class="flex flex-col h-full overflow-hidden">
+        
+        <div class="p-8 bg-gradient-to-br from-blue-600/20 to-transparent">
+            <div class="flex justify-end mb-4">
+                <button onclick="toggleMenu()" class="text-gray-500 hover:text-white"><i class="fas fa-times text-xl"></i></button>
+            </div>
+            <div class="flex items-center gap-4">
+                <div class="w-14 h-14 rounded-2xl bg-blue-600 flex items-center justify-center text-xl font-bold text-white shadow-lg shadow-blue-500/30" id="menuAvatar">
+                    U
+                </div>
+                <div class="text-right">
+                    <h4 class="text-white font-bold" id="userNameSide">جاري التحميل...</h4>
+                    <p class="text-[10px] text-blue-400 font-medium">حساب نشط 🟢</p>
+                </div>
+            </div>
+        </div>
+
+        <nav class="flex-1 overflow-y-auto px-4 py-2 space-y-1 custom-scrollbar text-right">
+            <a href="#" class="menu-link"><i class="fas fa-home ml-3"></i> <span>الصفحة الرئيسية</span></a>
+            <a href="#" class="menu-link"><i class="fas fa-th-large ml-3"></i> <span>الخدمات</span></a>
+            <a href="#" class="menu-link text-yellow-500"><i class="fas fa-clock ml-3"></i> <span>طلبات قيد الانتظار</span></a>
+            <a href="#" class="menu-link"><i class="fas fa-star ml-3 text-orange-400"></i> <span>الأشخاص المفضلين</span></a>
+            <a href="#" class="menu-link"><i class="fas fa-history ml-3"></i> <span>التحويلات</span></a>
+            <a href="#" class="menu-link text-red-400"><i class="fas fa-user-slash ml-3"></i> <span>قائمة IPA المحظورة</span></a>
+            
+            <div class="h-px bg-white/5 my-4"></div>
+            
+            <a href="#" class="menu-link"><i class="fas fa-cog ml-3"></i> <span>الإعدادات</span></a>
+            <a href="#" class="menu-link"><i class="fas fa-question-circle ml-3"></i> <span>أسئلة متكررة</span></a>
+            <a href="#" class="menu-link"><i class="fas fa-headset ml-3"></i> <span>المساعدة</span></a>
+        </nav>
+
+        <div class="p-6 border-t border-white/5">
+            <button onclick="logout()" class="w-full py-4 rounded-2xl bg-red-500/10 text-red-500 font-bold flex items-center justify-center gap-2 active:scale-95 transition-all">
+                <i class="fas fa-sign-out-alt"></i>
+                <span>تسجيل الخروج</span>
+            </button>
+        </div>
+    </div>
+</div>
+
+<div id="menuOverlay" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-[90]" onclick="toggleMenu()"></div>
+
+<style>
+    .menu-link {
+        display: flex;
+        align-items: center;
+        padding: 1rem;
+        border-radius: 1rem;
+        color: #94a3b8;
+        transition: all 0.2s;
+        font-size: 14px;
+        direction: rtl;
+    }
+    .menu-link:hover {
+        background: rgba(255,255,255,0.05);
+        color: white;
+    }
+</style>
+</body>
+</html>

@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>الوصي الرقمي | InstaBank</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script src="https://www.gstatic.com/firebasejs/9.1.3/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.1.3/firebase-database-compat.js"></script>
+
+    <style>
+        body { background: #070b14; font-family: 'Cairo', sans-serif; color: white; padding-bottom: 40px; }
+        .glass { background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.1); backdrop-filter: blur(10px); }
+        input[type="number"]::-webkit-inner-spin-button { display: none; }
+    </style>
+</head>
+<body class="p-6">
+    <div class="flex items-center gap-4 mb-10 max-w-md mx-auto">
+        <button onclick="window.location.href='dashboard.html'" class="w-10 h-10 glass rounded-full flex items-center justify-center text-blue-400">
+            <i class="fas fa-chevron-right"></i>
+        </button>
+        <h1 class="text-xl font-bold">إعدادات الوصي الرقمي</h1>
+    </div>
+
+    <div class="max-w-md mx-auto space-y-6">
+        <div class="glass rounded-[2.5rem] p-8 space-y-6 border-t border-blue-500/20">
+            <div class="text-center">
+                <div class="w-20 h-20 bg-blue-600/10 text-blue-500 rounded-full flex items-center justify-center mx-auto mb-4 text-3xl shadow-inner">
+                    <i class="fas fa-shield-halved"></i>
+                </div>
+                <h2 class="font-bold text-lg">تفعيل الحماية</h2>
+                <p class="text-[10px] text-gray-500 mt-1">اربط حسابك برقم وصي للموافقة على العمليات الكبيرة</p>
+            </div>
+
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-[10px] text-gray-500 mr-4 mb-2">رقم موبايل الوصي (المسؤول)</label>
+                    <input type="number" id="guardianPhone" placeholder="01xxxxxxxxx" class="w-full bg-white/5 border border-white/10 p-4 rounded-2xl outline-none text-center text-lg focus:border-blue-500 transition-all">
+                </div>
+                
+                <div>
+                    <label class="block text-[10px] text-gray-500 mr-4 mb-2">حد الأمان (التحويل بدون إذن)</label>
+                    <input type="number" id="maxLimit" placeholder="مثلاً 500 ج.م" class="w-full bg-white/5 border border-white/10 p-4 rounded-2xl outline-none text-center text-lg focus:border-green-500 transition-all text-green-400 font-bold">
+                </div>
+            </div>
+
+            <button onclick="saveGuardian()" class="w-full bg-blue-600 hover:bg-blue-700 p-5 rounded-2xl font-bold shadow-lg shadow-blue-600/30 transition-all active:scale-95">
+                حفظ الإعدادات 🛡️
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyBpASxwvSTdpmRZxq95r_jIxPgUz5tuKGU",
+            databaseURL: "https://insta-bank-21e98-default-rtdb.firebaseio.com/",
+            projectId: "insta-bank-21e98",
+            storageBucket: "insta-bank-21e98.appspot.com",
+            messagingSenderId: "1036357482329",
+            appId: "1:1036357482329:web:5d7681774e1e9858694002"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+        const myNid = localStorage.getItem('userNid');
+
+        // 1. عند فتح الصفحة: جلب البيانات وتشغيل الرادار
+        db.ref('users/' + myNid).once('value', (snap) => {
+            if (snap.exists()) {
+                const userData = snap.val();
+                console.log("✅ تم التعرف على المستخدم:", userData.fullName);
+                
+                if(userData.guardianPhone) document.getElementById('guardianPhone').value = userData.guardianPhone;
+                if(userData.safeLimit) document.getElementById('maxLimit').value = userData.safeLimit;
+                
+                // أهم سطر: نراقب رقم موبايل الشخص اللي فاتح الصفحة حالياً
+                if(userData.phone) {
+                    startListeningForRequests(userData.phone);
+                } else {
+                    console.error("❌ فشل تشغيل الرادار: المستخدم ليس له رقم موبايل مسجل!");
+                }
+            } else {
+                console.error("❌ فشل جلب بيانات المستخدم من NID:", myNid);
+            }
+        });
+
+        async function saveGuardian() {
+            const phone = document.getElementById('guardianPhone').value;
+            const limit = document.getElementById('maxLimit').value;
+            if(phone.length < 11 || !limit) return Swal.fire('خطأ', 'دخل البيانات صح', 'error');
+
+            await db.ref('users/' + myNid).update({
+                guardianPhone: phone,
+                safeLimit: parseFloat(limit),
+                guardianActive: true
+            });
+            Swal.fire('تم الحفظ', 'إعدادات الوصي نشطة الآن', 'success');
+        }
+
+        // 2. وظيفة الرادار (تعديل لضمان المراقبة اللحظية)
+        function startListeningForRequests(userPhone) {
+            const phoneStr = String(userPhone).trim();
+            console.log("📡 الرادار شغال وبراقب الرقم ده دلوقتي:", phoneStr);
+
+            // بنمسح أي مراقبة قديمة عشان ميتكررش
+            db.ref('guardian_requests/' + phoneStr).off();
+
+            db.ref('guardian_requests/' + phoneStr).on('child_added', (snap) => {
+                const request = snap.val();
+                const requestId = snap.key;
+                
+                console.log("📥 [طلب جديد] وصل في قاعدة البيانات:", request);
+
+                if (request.status === 'pending') {
+                    console.log("⚠️ الطلب معلق.. جاري إظهار التنبيه للوصي!");
+                    Swal.fire({
+                        title: 'طلب تحويل معلق 🛡️',
+                        html: `المستخدم <b>${request.fromName}</b> يطلب تحويل مبلغ <br><b class="text-2xl text-green-500">${request.amount} ج.م</b><br> إلى ${request.toName}`,
+                        icon: 'info',
+                        showCancelButton: true,
+                        confirmButtonText: 'موافقة ✅',
+                        cancelButtonText: 'رفض ❌',
+                        confirmButtonColor: '#10b981',
+                        cancelButtonColor: '#ef4444',
+                        allowOutsideClick: false
+                    }).then(async (result) => {
+                        if (result.isConfirmed) {
+                            console.log("✅ الوصي وافق.. جاري تنفيذ التحويل...");
+                            await processGuardianApproval(phoneStr, requestId, request);
+                        } else {
+                            console.log("❌ الوصي رفض الطلب.");
+                            await db.ref('guardian_requests/' + phoneStr + '/' + requestId).update({ status: 'rejected' });
+                        }
+                    });
+                }
+            });
+        }
+
+        async function processGuardianApproval(userPhone, requestId, request) {
+            try {
+                const senderRef = db.ref('users/' + request.fromNid);
+                const senderSnap = await senderRef.get();
+                const senderData = senderSnap.val();
+
+                if (senderData.balance < request.amount) {
+                    await db.ref('guardian_requests/' + userPhone + '/' + requestId).update({ status: 'failed_no_balance' });
+                    return Swal.fire('فشل', 'رصيد الراسل لا يكفي!', 'error');
+                }
+
+                const receiverRef = db.ref('users/' + request.toNid);
+                const receiverSnap = await receiverRef.get();
+                const receiverData = receiverSnap.val();
+                const date = new Date().toLocaleString('ar-EG');
+
+                // تنفيذ الحوالة
+                await senderRef.update({ balance: senderData.balance - request.amount });
+                await receiverRef.update({ balance: receiverData.balance + request.amount });
+
+                // تسجيل المعاملات
+                await db.ref('transactions/' + request.fromNid).push({ type: "تحويل (موافقة وصي)", amount: -request.amount, date: date });
+                await db.ref('transactions/' + request.toNid).push({ type: "استلام (عبر وصي)", amount: request.amount, date: date });
+
+                // تحديث حالة الطلب
+                await db.ref('guardian_requests/' + userPhone + '/' + requestId).update({ status: 'approved' });
+                
+                Swal.fire('تم بنجاح', 'تم تحويل المبلغ وتحديث الأرصدة', 'success');
+            } catch (e) {
+                console.error("❌ خطأ في التنفيذ:", e);
+                Swal.fire('خطأ', 'حصلت مشكلة تقنية', 'error');
+            }
+        }
+    </script>
+</body>
+</html>

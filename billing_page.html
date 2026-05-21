@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <audio id="successSound" src="https://www.soundjay.com/misc/sounds/bell-ringing-05.mp3" preload="auto"></audio>
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>InstaBank | مركز دفع الفواتير المطور</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script src="https://www.gstatic.com/firebasejs/9.1.3/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.1.3/firebase-database-compat.js"></script>
+
+    <style>
+        /* تعريف المتغيرات للألوان والأنماط */
+        :root {
+            --primary-glow: conic-gradient(from 180deg at 50% 50%, #16abff33 0deg, #0885ff33 55deg, #54d6ff33 120deg, #0071ff33 160deg, transparent 360deg);
+            --bg-dark: #070b14;
+            --card-glass: rgba(255, 255, 255, 0.03);
+            --border-glass: rgba(255, 255, 255, 0.1);
+        }
+
+        body { 
+            background-color: var(--bg-dark); 
+            font-family: 'Cairo', sans-serif; 
+            color: #ffffff; 
+            min-height: 100vh; 
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+            transition: all 0.5s ease;
+        }
+
+        /* أنيميشن الخلفية المتحركة */
+        body::before {
+            content: '';
+            position: absolute;
+            width: 300px;
+            height: 300px;
+            background: var(--primary-glow);
+            filter: blur(80px);
+            top: 10%;
+            left: 10%;
+            z-index: -1;
+            animation: move 10s infinite alternate;
+        }
+
+        @keyframes move {
+            from { transform: translate(0, 0); }
+            to { transform: translate(100px, 100px); }
+        }
+
+        /* تنسيق الكروت بشكل احترافي */
+        .bill-card { 
+            background: var(--card-glass); 
+            border: 1px solid var(--border-glass); 
+            backdrop-filter: blur(15px);
+            border-radius: 2.5rem;
+            padding: 2.5rem;
+            text-align: center;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); 
+            cursor: pointer;
+            position: relative;
+        }
+
+        .bill-card:hover { 
+            background: rgba(168, 85, 247, 0.1);
+            border-color: #a855f7; 
+            transform: translateY(-15px) scale(1.02); 
+            box-shadow: 0 20px 40px rgba(168, 85, 247, 0.25);
+        }
+
+        .bill-card i {
+            transition: transform 0.3s ease;
+        }
+
+        .bill-card:hover i {
+            transform: rotate(15deg) scale(1.2);
+        }
+
+        .glass-btn {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 0.75rem 1.5rem;
+            border-radius: 1rem;
+            transition: all 0.3s;
+        }
+
+        .glass-btn:hover {
+            background: rgba(255, 255, 255, 0.15);
+            transform: scale(1.05);
+        }
+
+        /* أنيميشن الظهور التدريجي */
+        .fade-in {
+            animation: fadeInUp 0.6s ease-out forwards;
+            opacity: 0;
+        }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* تنسيق المودال (النافذة المنبثقة) */
+        #paymentModal {
+            transition: opacity 0.3s ease, visibility 0.3s ease;
+        }
+
+        .modal-content {
+            background: #0f172a;
+            border: 1px solid rgba(168, 85, 247, 0.3);
+            box-shadow: 0 0 50px rgba(0, 0, 0, 0.5);
+        }
+
+        /* تخصيص الـ Inputs */
+        input::-webkit-outer-spin-button,
+        input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+    </style>
+</head>
+<body class="p-6" onload="initBillsPage()">
+
+    <header class="flex justify-between items-center mb-16 max-w-5xl mx-auto fade-in">
+        <div class="header-text">
+            <h1 class="text-5xl font-extrabold bg-gradient-to-l from-purple-500 via-blue-400 to-cyan-400 bg-clip-text text-transparent mb-2">
+                دفع الفواتير
+            </h1>
+            <p class="text-gray-400 text-lg">تحكم في مدفوعاتك بكل سهولة وأمان</p>
+        </div>
+        
+        <nav class="flex items-center gap-4">
+            <button onclick="toggleTheme()" class="w-12 h-12 glass-btn flex items-center justify-center text-yellow-400" title="تغيير الوضع">
+                <i id="themeIcon" class="fas fa-moon text-xl"></i>
+            </button>
+            <button onclick="window.location.href='dashboard.html'" class="glass-btn flex items-center gap-3 font-bold">
+                <i class="fas fa-arrow-right"></i> العودة للرئيسية
+            </button>
+        </nav>
+    </header>
+
+    <main class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-10 max-w-5xl mx-auto fade-in" style="animation-delay: 0.2s">
+        
+        <section class="bill-card group" onclick="openPaymentBox('كهرباء', 'fas fa-bolt', 'text-yellow-400')">
+            <div class="icon-wrapper w-20 h-20 bg-yellow-400/10 rounded-3xl flex items-center justify-center mx-auto mb-6 border border-yellow-400/20">
+                <i class="fas fa-bolt text-4xl text-yellow-400"></i>
+            </div>
+            <h3 class="text-2xl font-bold mb-2">فاتورة الكهرباء</h3>
+            <p class="text-gray-500 text-sm">دفع فواتير العداد القديم والكارت</p>
+        </section>
+
+        <section class="bill-card group" onclick="openPaymentBox('مياه', 'fas fa-droplet', 'text-blue-500')">
+            <div class="icon-wrapper w-20 h-20 bg-blue-500/10 rounded-3xl flex items-center justify-center mx-auto mb-6 border border-blue-500/20">
+                <i class="fas fa-droplet text-4xl text-blue-500"></i>
+            </div>
+            <h3 class="text-2xl font-bold mb-2">فاتورة المياه</h3>
+            <p class="text-gray-500 text-sm">سدد استهلاك المياه الشهري</p>
+        </section>
+
+        <section class="bill-card group" onclick="openPaymentBox('غاز', 'fas fa-fire', 'text-orange-500')">
+            <div class="icon-wrapper w-20 h-20 bg-orange-500/10 rounded-3xl flex items-center justify-center mx-auto mb-6 border border-orange-500/20">
+                <i class="fas fa-fire text-4xl text-orange-500"></i>
+            </div>
+            <h3 class="text-2xl font-bold mb-2">فاتورة الغاز</h3>
+            <p class="text-gray-500 text-sm">دفع فواتير شركة الغاز الوطنية</p>
+        </section>
+
+        <section class="bill-card group" onclick="openPaymentBox('إنترنت', 'fas fa-wifi', 'text-purple-500')">
+            <div class="icon-wrapper w-20 h-20 bg-purple-500/10 rounded-3xl flex items-center justify-center mx-auto mb-6 border border-purple-500/20">
+                <i class="fas fa-wifi text-4xl text-purple-500"></i>
+            </div>
+            <h3 class="text-2xl font-bold mb-2">شحن الإنترنت</h3>
+            <p class="text-gray-500 text-sm">تجديد اشتراكات المنزلي (ADSL)</p>
+        </section>
+
+        <section class="bill-card group" onclick="openPaymentBox('رصيد موبايل', 'fas fa-mobile-screen', 'text-green-500')">
+            <div class="icon-wrapper w-20 h-20 bg-green-500/10 rounded-3xl flex items-center justify-center mx-auto mb-6 border border-green-500/20">
+                <i class="fas fa-mobile-screen text-4xl text-green-500"></i>
+            </div>
+            <h3 class="text-2xl font-bold mb-2">شحن رصيد</h3>
+            <p class="text-gray-500 text-sm">فودافون، اتصالات، أورانج، وي</p>
+        </section>
+
+        <section class="bill-card group" onclick="openPaymentBox('التليفون الأرضي', 'fas fa-phone', 'text-cyan-500')">
+            <div class="icon-wrapper w-20 h-20 bg-cyan-500/10 rounded-3xl flex items-center justify-center mx-auto mb-6 border border-cyan-500/20">
+                <i class="fas fa-phone text-4xl text-cyan-500"></i>
+            </div>
+            <h3 class="text-2xl font-bold mb-2">التليفون الأرضي</h3>
+            <p class="text-gray-500 text-sm">سداد فواتير التليفون المنزلي</p>
+        </section>
+    </main>
+
+    <div id="paymentModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-xl p-4">
+        <div class="modal-content p-10 rounded-[3rem] w-full max-w-md text-center">
+            <div id="modalIconBox" class="w-24 h-24 rounded-full flex items-center justify-center mx-auto mb-6 bg-white/5 border border-white/10 shadow-lg">
+                </div>
+            
+            <h3 id="modalTitleText" class="text-3xl font-bold mb-2 text-white"></h3>
+            <p class="text-gray-400 mb-8">يرجى إدخال كود المشترك والمبلغ المطلوب</p>
+
+            <div class="space-y-6">
+                <div class="relative">
+                    <input type="number" id="inputCode" placeholder="رقم المشترك / الهاتف" 
+                        class="w-full bg-white/5 border border-white/10 p-5 rounded-2xl outline-none text-center font-bold text-xl focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 transition-all">
+                </div>
+                <div class="relative">
+                    <input type="number" id="inputAmount" placeholder="0.00" 
+                        class="w-full bg-white/5 border border-white/10 p-5 rounded-2xl outline-none text-center font-bold text-3xl text-green-400 focus:border-green-500 focus:ring-2 focus:ring-green-500/20 transition-all">
+                    <span class="absolute left-6 top-1/2 -translate-y-1/2 text-gray-500 font-bold">ج.م</span>
+                </div>
+            </div>
+
+            <button onclick="executeTransaction()" id="confirmBtn" 
+                class="w-full bg-gradient-to-r from-purple-600 to-blue-600 p-5 rounded-2xl font-bold text-xl mt-10 shadow-2xl hover:from-purple-700 hover:to-blue-700 active:scale-95 transition-all text-white">
+                تأكيد ودفع الآن
+            </button>
+            
+            <button onclick="closePaymentModal()" class="w-full mt-6 text-gray-500 hover:text-red-400 font-medium transition-colors">
+                إلغاء العملية والرجوع
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // إعدادات قاعدة بيانات Firebase
+        const firebaseAppConfig = {
+            apiKey: "AIzaSyBpASxwvSTdpmRZxq95r_jIxPgUz5tuKGU",
+            authDomain: "insta-bank-21e98.firebaseapp.com",
+            databaseURL: "https://insta-bank-21e98-default-rtdb.firebaseio.com/",
+            projectId: "insta-bank-21e98",
+            storageBucket: "insta-bank-21e98.firebasestorage.app",
+            messagingSenderId: "115366060748",
+            appId: "1:115366060748:web:1caa4fcd8e3ecc0beed869"
+        };
+
+        // تهيئة التطبيق
+        firebase.initializeApp(firebaseAppConfig);
+        const database = firebase.database();
+        const currentUserNid = localStorage.getItem('userNid');
+
+        // التحقق من تسجيل الدخول
+        if (!currentUserNid) {
+            window.location.href = 'login.html';
+        }
+
+        /**
+         * دالة تشغيل صوت النجاح
+         */
+        function triggerSuccessAudio() {
+            const audioEffect = document.getElementById('successSound');
+            audioEffect.currentTime = 0;
+            audioEffect.play().catch(error => console.error("Audio Playback Failed:", error));
+        }
+
+        /**
+         * دالة التحدث الآلي (النطق)
+         */
+        function voiceAnnounce(message) {
+            const speech = new SpeechSynthesisUtterance(message);
+            speech.lang = 'ar-EG';
+            speech.rate = 0.9;
+            window.speechSynthesis.speak(speech);
+        }
+
+        /**
+         * تهيئة الصفحة عند التحميل
+         */
+        function initBillsPage() {
+            console.log("Page Initialized...");
+            setTimeout(() => {
+                voiceAnnounce("أهلاً بك في بوابة الدفع الإلكتروني. اختر الخدمة المطلوبة");
+            }, 800);
+        }
+
+        let selectedServiceName = "";
+
+        /**
+         * فتح نافذة الدفع
+         */
+        function openPaymentBox(service, icon, colorClass) {
+            selectedServiceName = service;
+            const modal = document.getElementById('paymentModal');
+            const title = document.getElementById('modalTitleText');
+            const iconBox = document.getElementById('modalIconBox');
+
+            title.innerText = "دفع " + service;
+            iconBox.innerHTML = `<i class="${icon} text-5xl ${colorClass}"></i>`;
+            
+            modal.classList.remove('hidden');
+            voiceAnnounce("بدء عملية دفع " + service);
+            
+            document.getElementById('inputCode').focus();
+        }
+
+        /**
+         * إغلاق نافذة الدفع
+         */
+        function closePaymentModal() {
+            document.getElementById('paymentModal').classList.add('hidden');
+            document.getElementById('inputCode').value = "";
+            document.getElementById('inputAmount').value = "";
+        }
+
+        /**
+         * تنفيذ عملية الدفع والخصم من Firebase
+         */
+        async function executeTransaction() {
+            const codeValue = document.getElementById('inputCode').value;
+            const amountValue = parseFloat(document.getElementById('inputAmount').value);
+            const actionBtn = document.getElementById('confirmBtn');
+
+            // التحقق من المدخلات
+            if (!codeValue || isNaN(amountValue) || amountValue <= 0) {
+                voiceAnnounce("برجاء إدخال بيانات صحيحة");
+                Swal.fire({
+                    title: 'بيانات غير مكتملة',
+                    text: 'تأكد من كتابة الكود والمبلغ بشكل صحيح',
+                    icon: 'warning',
+                    confirmButtonColor: '#a855f7'
+                });
+                return;
+            }
+
+            // تعطيل الزر لمنع التكرار
+            actionBtn.disabled = true;
+            actionBtn.innerHTML = '<i class="fas fa-circle-notch animate-spin"></i> جاري معالجة الدفع...';
+
+            try {
+                // جلب بيانات المستخدم
+                const userSnapshot = await database.ref('users/' + currentUserNid).once('value');
+                const userData = userSnapshot.val();
+
+                if (userData && userData.balance >= amountValue) {
+                    const updatedBalance = userData.balance - amountValue;
+                    const timestamp = new Date().toLocaleString('ar-EG');
+
+                    // 1. تحديث رصيد المستخدم
+                    await database.ref('users/' + currentUserNid).update({
+                        balance: updatedBalance
+                    });
+
+                    // 2. تسجيل العملية في جدول المعاملات
+                    await database.ref('transactions/' + currentUserNid).push({
+                        type: "دفع فاتورة " + selectedServiceName,
+                        amount: -amountValue,
+                        details: "رقم المشترك: " + codeValue,
+                        date: timestamp,
+                        status: "نجاح"
+                    });
+
+                    // [تفعيل الإضافات المطلوبة]
+                    triggerSuccessAudio(); // صوت الجرس
+                    voiceAnnounce("تمت العملية بنجاح. خصم مبلغ " + amountValue + " جنيهاً من رصيدك");
+
+                    // إظهار رسالة النجاح
+                    await Swal.fire({
+                        icon: 'success',
+                        title: 'تمت العملية بنجاح',
+                        html: `<b style="color:#22c55e">تم خصم ${amountValue} ج.م</b> من محفظتك لخدمة ${selectedServiceName}`,
+                        confirmButtonText: 'حسناً',
+                        confirmButtonColor: '#7e22ce',
+                        timer: 4000
+                    });
+
+                    closePaymentModal();
+                } else {
+                    voiceAnnounce("عذراً، الرصيد المتاح لا يكفي لإتمام العملية");
+                    Swal.fire('فشل العملية', 'رصيدك الحالي أقل من قيمة الفاتورة', 'error');
+                }
+            } catch (error) {
+                console.error("Transaction Error:", error);
+                Swal.fire('خطأ تقني', 'حدثت مشكلة في الاتصال بالخادم، حاول لاحقاً', 'error');
+            } finally {
+                actionBtn.disabled = false;
+                actionBtn.innerHTML = 'تأكيد ودفع الآن';
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>InstaBank | مرحباً بك</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        /* 1. المتغيرات */
+        :root {
+            --bg-splash: #0f172a;
+            --text-main: #ffffff;
+            --progress-bg: rgba(255, 255, 255, 0.1);
+        }
+
+        body.light-mode {
+            --bg-splash: #f1f5f9;
+            --text-main: #1e293b;
+            --progress-bg: rgba(0, 0, 0, 0.1);
+        }
+
+        /* 2. تطبيق التصميم */
+        body { 
+            background: var(--bg-splash); 
+            font-family: 'Cairo', sans-serif; 
+            transition: background 0.3s ease;
+        }
+
+        h1 { color: var(--text-main); }
+
+        .glass { 
+            background: rgba(255, 255, 255, 0.05); 
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        body.light-mode .glass {
+            background: rgba(0, 0, 0, 0.05);
+            border: 1px solid rgba(0, 0, 0, 0.1);
+        }
+
+        @keyframes progress { from { width: 0; } to { width: 100%; } }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center h-screen overflow-hidden">
+    
+    <div class="fixed top-5 left-5">
+        <button onclick="toggleTheme()" class="w-10 h-10 glass rounded-full flex items-center justify-center text-yellow-400">
+            <i id="themeIcon" class="fas fa-moon"></i>
+        </button>
+    </div>
+
+    <div class="animate-pulse flex flex-col items-center">
+        <img src="Gemini_Generated_Image_x3sh6lx3sh6lx3sh.png" class="w-24 mb-4">
+        <h1 class="text-3xl font-bold tracking-widest transition-colors duration-300">INSTA BANK</h1>
+    </div>
+
+    <div class="mt-10 w-64 h-1 rounded-full overflow-hidden" style="background: var(--progress-bg);">
+        <div class="bg-purple-600 h-full animate-[progress_3s_ease-in-out]"></div>
+    </div>
+    
+    <p class="text-purple-400 mt-4 animate-pulse text-sm">جاري تجهيز بيئة آمنة...</p>
+
+    <script src="theme.js"></script> <script>
+        setTimeout(() => { 
+            window.location.href = 'login.html'; 
+        }, 3000);
+    </script>
+</body>
+</html>

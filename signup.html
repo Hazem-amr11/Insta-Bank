@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <button onclick="toggleTheme()" class="w-10 h-10 glass rounded-full flex items-center justify-center text-yellow-400">
+    <i id="themeIcon" class="fas fa-moon"></i>
+</button>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>InstaBank | عميل جديد</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script src="https://www.gstatic.com/firebasejs/9.1.3/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.1.3/firebase-database-compat.js"></script>
+
+  <style>
+    /* 1. تعريف المتغيرات */
+    :root {
+        --bg-main: #0f172a;   /* لون الخلفية الأساسي (ليلي) */
+        --text-main: #ffffff; /* لون النص الأساسي (ليلي) */
+    }
+
+    /* 2. تغيير القيم في المود الفاتح */
+    body.light-mode {
+        --bg-main: #f1f5f9;   /* لون الخلفية (نهاري) */
+        --text-main: #1e293b; /* لون النص (نهاري) */
+    }
+
+    /* 3. التطبيق العملي */
+    body { 
+        background: var(--bg-main); 
+        color: var(--text-main);
+        font-family: 'Cairo', sans-serif; 
+        transition: background 0.3s ease, color 0.3s ease;
+        min-height: 100vh;
+        margin: 0;
+    }
+</style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4 md:p-6 text-white">
+    <div class="bg-white/5 border border-white/10 p-8 rounded-3xl w-full max-w-lg backdrop-blur-lg shadow-2xl">
+        <h2 class="text-2xl font-bold mb-6 text-center text-purple-400">فتح حساب بنكي جديد</h2>
+        
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5">
+            <input type="text" id="name" placeholder="الاسم بالكامل" class="bg-white/5 border border-white/10 p-4 rounded-2xl outline-none focus:ring-2 focus:ring-purple-500 transition-all">
+            <input type="text" id="nid" placeholder="الرقم القومي (14 رقم)" class="bg-white/5 border border-white/10 p-4 rounded-2xl outline-none focus:ring-2 focus:ring-purple-500 transition-all">
+        </div>
+        
+        <input type="number" id="phone" placeholder="رقم الهاتف (01xxxxxxxxx)" class="w-full bg-white/5 border border-white/10 p-4 rounded-2xl outline-none mb-5 focus:ring-2 focus:ring-purple-500 transition-all">
+        
+        <input type="email" id="email" placeholder="البريد الإلكتروني" class="w-full bg-white/5 border border-white/10 p-4 rounded-2xl outline-none mb-5 focus:ring-2 focus:ring-purple-500 transition-all">
+        
+        <div class="relative mb-5">
+            <input type="password" id="newPass" placeholder="اختر كلمة مرور" class="w-full bg-white/5 border border-white/10 p-4 rounded-2xl outline-none focus:ring-2 focus:ring-purple-500 transition-all">
+            <button type="button" onclick="togglePass()" class="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500">
+                <i id="eyeIcon" class="fas fa-eye"></i>
+            </button>
+        </div>
+        
+        <button onclick="showTerms()" id="signupBtn" class="w-full bg-green-600 p-4 rounded-2xl font-bold shadow-lg hover:bg-green-700 active:scale-95 transition-all">تأكيد البيانات</button>
+        
+        <button onclick="history.back()" class="w-full mt-4 text-gray-500 text-sm hover:text-white transition-colors">← العودة للدخول</button>
+    </div>
+
+    <div id="termsModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+        <div class="bg-[#1e293b] border border-white/10 p-8 rounded-3xl max-w-sm w-full text-center">
+            <i class="fas fa-user-check text-4xl text-green-500 mb-4"></i>
+            <h3 class="text-xl font-bold mb-2">شروط إنشاء الحساب</h3>
+            <p class="text-gray-400 text-sm mb-6 leading-relaxed">بإنشائك للحساب، يبدأ رصيدك بـ 0 جنيهاً مصرياً وتوافق على سياسة بنك InstaBank الرقمية.</p>
+            <div class="flex gap-3">
+                <button onclick="handleSignup()" class="flex-1 bg-green-600 p-3 rounded-xl font-bold hover:bg-green-700">أوافق</button>
+                <button onclick="document.getElementById('termsModal').classList.add('hidden')" class="flex-1 bg-white/5 p-3 rounded-xl hover:bg-white/10">إلغاء</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyBpASxwvSTdpmRZxq95r_jIxPgUz5tuKGU",
+            authDomain: "insta-bank-21e98.firebaseapp.com",
+            databaseURL: "https://insta-bank-21e98-default-rtdb.firebaseio.com/",
+            projectId: "insta-bank-21e98",
+            storageBucket: "insta-bank-21e98.firebasestorage.app",
+            messagingSenderId: "115366060748",
+            appId: "1:115366060748:web:1caa4fcd8e3ecc0beed869"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        function togglePass() {
+            const passInput = document.getElementById('newPass');
+            const icon = document.getElementById('eyeIcon');
+            passInput.type = passInput.type === 'password' ? 'text' : 'password';
+            icon.classList.toggle('fa-eye'); icon.classList.toggle('fa-eye-slash');
+        }
+
+        function showTerms() {
+            const fields = ['name', 'nid', 'phone', 'email', 'newPass'];
+            if (fields.some(id => !document.getElementById(id).value)) return alert("املاً كل البيانات!");
+            document.getElementById('termsModal').classList.remove('hidden');
+        }
+
+        async function handleSignup() {
+            document.getElementById('termsModal').classList.add('hidden');
+            const btn = document.getElementById('signupBtn');
+            const data = {
+                fullName: document.getElementById('name').value,
+                nid: document.getElementById('nid').value,
+                phone: document.getElementById('phone').value,
+                email: document.getElementById('email').value,
+                password: document.getElementById('newPass').value,
+                balance: 0, // تم التعديل ليكون صفر
+                createdAt: new Date().toLocaleString()
+            };
+
+            btn.disabled = true;
+            btn.innerHTML = 'جاري الحفظ...';
+
+            try {
+                const nidCheck = await db.ref('users/' + data.nid).once('value');
+                if (nidCheck.exists()) throw new Error("الرقم القومي مسجل فعلاً!");
+
+                await db.ref('users/' + data.nid).set(data);
+                alert("مبروك! حسابك بقى جاهز ورصيدك 0 ج.م");
+                window.location.href = 'login.html';
+            } catch (e) { alert(e.message); resetBtn(); }
+        }
+
+        function resetBtn() {
+            const btn = document.getElementById('signupBtn');
+            btn.innerHTML = 'تأكيد البيانات';
+            btn.disabled = false;
+        }
+    </script>
+    <script src="theme.js"></script>
+</body>
+</html>
